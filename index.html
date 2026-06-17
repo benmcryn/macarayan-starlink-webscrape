@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Starlink WebScraper</title>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg:        #0a0800;
+            --bg2:       #0f0c00;
+            --panel:     #111000;
+            --panel2:    #181500;
+            --border:    #221d00;
+            --border-hi: #332800;
+            --orange:    #f97316;
+            --orange2:   #fb923c;
+            --orange-dim: rgba(249,115,22,0.08);
+            --orange-glow: rgba(249,115,22,0.3);
+            --amber:     #fbbf24;
+            --amber-dim: rgba(251,191,36,0.08);
+            --green:     #22c55e;
+            --green-dim: rgba(34,197,94,0.08);
+            --red:       #ef4444;
+            --red-dim:   rgba(239,68,68,0.08);
+            --t1:        #fff7ed;
+            --t2:        #a8896a;
+            --t3:        #4a3a20;
+            --mono:      'Share Tech Mono', monospace;
+            --sans:      'Rajdhani', sans-serif;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--t1);
+            font-family: var(--sans);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* scan line effect */
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0,0,0,0.03) 2px,
+                rgba(0,0,0,0.03) 4px
+            );
+            pointer-events: none;
+            z-index: 999;
+        }
+
+        /* grid bg */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(249,115,22,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(249,115,22,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .app {
+            position: relative;
+            z-index: 1;
+            max-width: 1020px;
+            margin: 0 auto;
+            padding: 24px 20px 60px;
+        }
+
+        /* ── HEADER ── */
+        .hdr {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 28px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border-hi);
+            position: relative;
+        }
+
+        .hdr::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            width: 120px;
+            height: 1px;
+            background: var(--orange);
+            box-shadow: 0 0 12px var(--orange-glow);
+        }
+
+        .brand { display: flex; align-items: center; gap: 14px; }
+
+        .brand-icon {
+            width: 44px;
+            height: 44px;
+            border: 1px solid var(--border-hi);
+            border-radius: 8px;
+            background: var(--panel2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .brand-icon::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(249,115,22,0.15) 0%, transparent 60%);
+        }
+
+        .brand-text .name {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--t1);
+            line-height: 1;
+        }
+
+        .brand-text .name span { color: var(--orange); }
+
+        .brand-text .sub {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--t3);
+            letter-spacing: 3px;
+            margin-top: 3px;
+        }
+
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 16px;
+            background: var(--panel);
+            border: 1px solid var(--border-hi);
+            border-radius: 4px;
+            font-family: var(--mono);
+            font-size: 11px;
+            letter-spacing: 2px;
+            color: var(--t2);
+        }
+
+        .dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: var(--t3);
+            transition: background 0.3s, box-shadow 0.3s;
+        }
+        .dot.live  { background: var(--orange); box-shadow: 0 0 0 3px var(--orange-dim), 0 0 8px var(--orange-glow); animation: pulse 2s ease infinite; }
+        .dot.error { background: var(--red); }
+
+        @keyframes pulse {
+            0%,100% { box-shadow: 0 0 0 3px var(--orange-dim), 0 0 8px var(--orange-glow); }
+            50%      { box-shadow: 0 0 0 6px rgba(249,115,22,0.03), 0 0 16px var(--orange-glow); }
+        }
+
+        /* ── HERO ── */
+        .hero {
+            display: grid;
+            grid-template-columns: 1fr 1px 1fr 1px 1fr;
+            background: var(--panel);
+            border: 1px solid var(--border-hi);
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 14px;
+            position: relative;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, var(--orange), var(--amber), transparent);
+        }
+
+        .hdiv { background: var(--border-hi); width: 1px; }
+
+        .metric { padding: 26px 28px; }
+
+        .metric-label {
+            font-family: var(--mono);
+            font-size: 9px;
+            letter-spacing: 3px;
+            color: var(--t3);
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .metric-label::before {
+            content: '';
+            width: 12px; height: 1px;
+            background: var(--orange);
+        }
+
+        .metric-val {
+            font-family: var(--mono);
+            font-size: 44px;
+            font-weight: 400;
+            line-height: 1;
+            letter-spacing: -1px;
+            color: var(--t1);
+        }
+
+        .metric-val.orange { color: var(--orange); text-shadow: 0 0 20px var(--orange-glow); }
+        .metric-val.amber  { color: var(--amber); }
+
+        .metric-val .u {
+            font-size: 14px;
+            letter-spacing: 0;
+            color: var(--t3);
+            margin-left: 4px;
+        }
+
+        .metric-hint {
+            margin-top: 8px;
+            font-size: 12px;
+            color: var(--t3);
+            font-family: var(--mono);
+            letter-spacing: 1px;
+        }
+
+        /* signal bars */
+        .signal { display: flex; align-items: flex-end; gap: 3px; margin-top: 12px; }
+        .sig { width: 4px; border-radius: 1px; background: var(--border-hi); transition: background 0.4s; }
+        .sig:nth-child(1){height:5px}.sig:nth-child(2){height:9px}.sig:nth-child(3){height:13px}.sig:nth-child(4){height:17px}.sig:nth-child(5){height:21px}
+        .signal.on .sig { background: var(--orange); box-shadow: 0 0 4px var(--orange-glow); }
+
+        /* ── GRID ── */
+        .g2 { display: grid; grid-template-columns: 200px 1fr; gap: 12px; margin-bottom: 12px; }
+
+        /* ── CARD ── */
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--border-hi);
+            border-radius: 8px;
+            padding: 18px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card-label {
+            font-family: var(--mono);
+            font-size: 9px;
+            letter-spacing: 3px;
+            color: var(--t3);
+            text-transform: uppercase;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-hi);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .card-label::before {
+            content: '';
+            width: 10px; height: 1px;
+            background: var(--orange);
+        }
+
+        /* ── BUTTONS ── */
+        .btn-run {
+            width: 100%;
+            padding: 11px;
+            background: var(--orange);
+            border: none;
+            border-radius: 4px;
+            color: #000;
+            font-family: var(--sans);
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background 0.15s, box-shadow 0.15s, transform 0.1s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-run::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 50%);
+        }
+
+        .btn-run:hover:not(:disabled) { background: var(--orange2); box-shadow: 0 0 24px var(--orange-glow); }
+        .btn-run:active:not(:disabled) { transform: scale(0.98); }
+        .btn-run:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        .btn-export {
+            width: 100%;
+            padding: 9px;
+            background: transparent;
+            border: 1px solid var(--border-hi);
+            border-radius: 4px;
+            color: var(--t2);
+            font-family: var(--sans);
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            text-decoration: none;
+            transition: border-color 0.15s, color 0.15s, background 0.15s;
+            margin-top: 8px;
+            text-transform: uppercase;
+        }
+
+        .btn-export:hover { border-color: var(--amber); color: var(--amber); background: var(--amber-dim); }
+
+        /* progress */
+        .prog-wrap { margin-top: 12px; opacity: 0; transition: opacity 0.3s; }
+        .prog-wrap.show { opacity: 1; }
+        .prog-track { height: 2px; background: var(--border-hi); border-radius: 0; overflow: hidden; }
+        .prog-fill {
+            height: 100%;
+            background: linear-gradient(90deg, transparent, var(--orange), var(--amber), transparent);
+            animation: scan 1.4s ease-in-out infinite;
+        }
+        @keyframes scan { 0%{transform:translateX(-100%)} 100%{transform:translateX(300%)} }
+        .prog-label { font-family: var(--mono); font-size: 9px; color: var(--t3); margin-top: 5px; letter-spacing: 2px; }
+
+        /* ── LOG ── */
+        .log-box { height: 148px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-hi) transparent; }
+        .log-box::-webkit-scrollbar { width: 2px; }
+        .log-box::-webkit-scrollbar-thumb { background: var(--border-hi); }
+
+        .log-line { display: flex; gap: 10px; padding: 1px 0; font-family: var(--mono); font-size: 10px; line-height: 2; }
+        .log-ts { color: var(--t3); flex-shrink: 0; }
+        .log-line.ok   .log-msg { color: var(--green); }
+        .log-line.err  .log-msg { color: var(--red); }
+        .log-line.warn .log-msg { color: var(--amber); }
+        .log-line.info .log-msg { color: var(--orange); }
+        .log-line      .log-msg { color: var(--t2); }
+
+        /* ── TABLE ── */
+        .table-panel {
+            display: none;
+            background: var(--panel);
+            border: 1px solid var(--border-hi);
+            border-radius: 8px;
+            padding: 18px;
+            margin-bottom: 12px;
+        }
+
+        .table-hdr {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+        }
+
+        .badge {
+            font-family: var(--mono);
+            font-size: 9px;
+            padding: 3px 10px;
+            background: var(--orange-dim);
+            border: 1px solid rgba(249,115,22,0.2);
+            color: var(--orange);
+            border-radius: 2px;
+            letter-spacing: 2px;
+        }
+
+        table { width: 100%; border-collapse: collapse; }
+        thead tr { border-bottom: 1px solid var(--border-hi); }
+        th {
+            font-family: var(--mono);
+            font-size: 9px;
+            letter-spacing: 2px;
+            color: var(--t3);
+            text-transform: uppercase;
+            font-weight: 400;
+            padding: 5px 10px 10px;
+            text-align: left;
+        }
+        tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+        tbody tr:last-child { border-bottom: none; }
+        tbody tr:hover { background: var(--panel2); }
+        td { padding: 10px 10px; font-size: 13px; color: var(--t2); font-family: var(--sans); }
+        td.mv { font-family: var(--mono); font-size: 13px; color: var(--t1); font-weight: 400; }
+        td.mv.hot { color: var(--orange); }
+
+        .bar-wrap { width: 130px; }
+        .bar-rail { height: 2px; background: var(--border-hi); overflow: hidden; }
+        .bar-fill { height: 100%; background: linear-gradient(90deg, var(--orange), var(--amber)); transition: width 0.6s ease; }
+
+        /* ── FOOTER ── */
+        .footer {
+            font-family: var(--mono);
+            font-size: 9px;
+            letter-spacing: 2px;
+            color: var(--t3);
+            text-transform: uppercase;
+            text-align: center;
+            padding-top: 20px;
+            border-top: 1px solid var(--border);
+        }
+
+        @media (max-width: 640px) {
+            .hero { grid-template-columns: 1fr; }
+            .hdiv { display: none; }
+            .metric-val { font-size: 34px; }
+            .g2 { grid-template-columns: 1fr; }
+            .hdr { flex-wrap: wrap; gap: 10px; }
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+
+    <div class="hdr">
+        <div class="brand">
+            <div class="brand-icon">
+                <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+                    <circle cx="13" cy="13" r="3" fill="#f97316"/>
+                    <ellipse cx="13" cy="13" rx="11" ry="4.5" stroke="#f97316" stroke-width="1" stroke-dasharray="2.5 1.5" opacity=".6"/>
+                    <ellipse cx="13" cy="13" rx="4.5" ry="11" stroke="#fbbf24" stroke-width="1" stroke-dasharray="2.5 1.5" opacity=".4"/>
+                    <circle cx="22" cy="7" r="1.5" fill="#fbbf24" opacity=".9"/>
+                    <circle cx="5"  cy="19" r="1.5" fill="#f97316" opacity=".7"/>
+                </svg>
+            </div>
+            <div class="brand-text">
+                <div class="name">STARLINK <span>WEBSCRAPER</span></div>
+                <div class="sub">USAGE MONITOR · PORT 5050</div>
+            </div>
+        </div>
+        <div class="status-pill">
+            <div class="dot" id="statusDot"></div>
+            <span id="statusText">STANDBY</span>
+        </div>
+    </div>
+
+    <div class="hero">
+        <div class="metric">
+            <div class="metric-label">Total Usage</div>
+            <div class="metric-val orange" id="metricTotal">—<span class="u">GB</span></div>
+            <div class="metric-hint" id="metricHint">Awaiting sync</div>
+            <div class="signal" id="signalBars">
+                <div class="sig"></div><div class="sig"></div><div class="sig"></div>
+                <div class="sig"></div><div class="sig"></div>
+            </div>
+        </div>
+        <div class="hdiv"></div>
+        <div class="metric">
+            <div class="metric-label">Records Captured</div>
+            <div class="metric-val" id="metricCount">—</div>
+            <div class="metric-hint" id="metricCountHint">Daily data points</div>
+        </div>
+        <div class="hdiv"></div>
+        <div class="metric">
+            <div class="metric-label">Avg Daily Usage</div>
+            <div class="metric-val amber" id="metricAvg">—<span class="u">GB</span></div>
+            <div class="metric-hint" id="metricAvgHint">Per captured day</div>
+        </div>
+    </div>
+
+    <div class="g2">
+        <div class="card">
+            <div class="card-label">Controls</div>
+            <button class="btn-run" id="scrapeBtn" onclick="startScrape()">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="currentColor">
+                    <polygon points="1,0.5 10.5,5.5 1,10.5"/>
+                </svg>
+                Run Sync
+            </button>
+            <a id="dlBtn" href="/api/download-csv" class="btn-export" style="display:none">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 1v7M3 6l3 3 3-3M1 11h10"/>
+                </svg>
+                Export CSV
+            </a>
+            <div class="prog-wrap" id="progWrap">
+                <div class="prog-track"><div class="prog-fill"></div></div>
+                <div class="prog-label">SYNCING...</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-label">System Log</div>
+            <div class="log-box" id="log">
+                <div class="log-line">
+                    <span class="log-ts">--:--:--</span>
+                    <span class="log-msg">Terminal ready. Awaiting command.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-panel" id="tablePanel">
+        <div class="table-hdr">
+            <div class="card-label" style="margin:0;border:none;padding:0;display:flex;align-items:center;gap:6px">
+                <span style="width:10px;height:1px;background:var(--orange);display:inline-block"></span>
+                Daily Usage Records
+            </div>
+            <div class="badge" id="rowBadge">0 ENTRIES</div>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Usage (GB)</th>
+                    <th>% of Peak</th>
+                    <th>Distribution</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+
+    <div class="footer" id="ticker">
+        Starlink WebScraper &nbsp;·&nbsp; Last Sync: Never &nbsp;·&nbsp; Port 5050
+    </div>
+
+</div>
+<script>
+    function ts() {
+        const n = new Date();
+        return [n.getHours(), n.getMinutes(), n.getSeconds()]
+            .map(v => String(v).padStart(2,'0')).join(':');
+    }
+
+    function addLog(msg, type='') {
+        const log = document.getElementById('log');
+        const el = document.createElement('div');
+        el.className = 'log-line' + (type ? ' '+type : '');
+        el.innerHTML = `<span class="log-ts">${ts()}</span><span class="log-msg">${msg}</span>`;
+        log.appendChild(el);
+        log.scrollTop = log.scrollHeight;
+    }
+
+    function setStatus(label, live, err) {
+        const dot = document.getElementById('statusDot');
+        dot.className = 'dot' + (live ? ' live' : err ? ' error' : '');
+        document.getElementById('statusText').textContent = label.toUpperCase();
+    }
+
+    async function startScrape() {
+        const btn = document.getElementById('scrapeBtn');
+        const prog = document.getElementById('progWrap');
+
+        document.getElementById('log').innerHTML = '';
+        document.getElementById('tablePanel').style.display = 'none';
+        document.getElementById('dlBtn').style.display = 'none';
+        document.getElementById('signalBars').classList.remove('on');
+
+        btn.disabled = true;
+        btn.innerHTML = `
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="6" cy="6" r="4.5">
+                    <animateTransform attributeName="transform" type="rotate" from="0 6 6" to="360 6 6" dur="0.8s" repeatCount="indefinite"/>
+                </circle>
+            </svg> SYNCING...`;
+
+        setStatus('Active', true, false);
+        prog.classList.add('show');
+
+        addLog('Initializing Chrome driver...', 'info');
+        addLog('Open Starlink login in Chrome window when it appears.', 'warn');
+        addLog('Waiting for authentication — may take 2-3 minutes.', '');
+
+        try {
+            const res = await fetch('/api/scrape', { method: 'POST' });
+            const result = await res.json();
+
+            prog.classList.remove('show');
+
+            if (result.success) {
+                const data = result.data;
+                const count = data.length;
+
+                if (count === 0) {
+                    addLog('Scrape completed but zero rows collected.', 'warn');
+                    addLog('Check terminal output for diagnostics.', 'warn');
+                    setStatus('No Data', false, false);
+                } else {
+                    const computedTotal = data.reduce((s, r) => s + r.Usage_GB, 0);
+                    const avg = computedTotal / count;
+                    const max = Math.max(...data.map(r => r.Usage_GB));
+
+                    document.getElementById('metricTotal').innerHTML =
+                        `${computedTotal.toFixed(2)}<span class="u">GB</span>`;
+                    document.getElementById('metricHint').textContent = `Sum of all ${count} records`;
+
+                    document.getElementById('metricCount').textContent = count;
+                    document.getElementById('metricCountHint').textContent = 'Daily data points';
+
+                    document.getElementById('metricAvg').innerHTML =
+                        `${avg.toFixed(2)}<span class="u">GB</span>`;
+                    document.getElementById('metricAvgHint').textContent = 'Per captured day';
+
+                    document.getElementById('signalBars').classList.add('on');
+                    document.getElementById('ticker').textContent =
+                        `Starlink WebScraper · Last Sync: ${new Date().toLocaleString()} · Port 5050`;
+
+                    addLog(`Sync complete — ${count} records retrieved.`, 'ok');
+                    addLog(`Computed total: ${computedTotal.toFixed(2)} GB`, 'ok');
+                    addLog(`Average daily: ${avg.toFixed(2)} GB/day`, 'ok');
+                    if (result.live_total && result.live_total !== 'N/A') {
+                        addLog(`Live DOM total: ${result.live_total}`, 'info');
+                    }
+
+                    const tbody = document.getElementById('tableBody');
+                    tbody.innerHTML = '';
+                    data.slice().reverse().forEach(row => {
+                        const pct = max > 0 ? (row.Usage_GB / max * 100) : 0;
+                        const isHot = pct >= 80;
+                        tbody.innerHTML += `<tr>
+                            <td>${row.Date}</td>
+                            <td class="mv${isHot ? ' hot' : ''}">${parseFloat(row.Usage_GB).toFixed(2)}</td>
+                            <td class="mv" style="color:var(--t2);font-weight:400">${pct.toFixed(1)}%</td>
+                            <td class="bar-wrap">
+                                <div class="bar-rail">
+                                    <div class="bar-fill" style="width:${pct.toFixed(1)}%"></div>
+                                </div>
+                            </td>
+                        </tr>`;
+                    });
+
+                    document.getElementById('rowBadge').textContent = count + ' ENTRIES';
+                    document.getElementById('tablePanel').style.display = 'block';
+                    document.getElementById('dlBtn').style.display = 'flex';
+                    setStatus('Synced', false, false);
+                }
+            } else {
+                addLog('ERROR: ' + result.error, 'err');
+                addLog('See terminal for full traceback.', 'warn');
+                setStatus('Error', false, true);
+            }
+        } catch(e) {
+            prog.classList.remove('show');
+            addLog('Cannot reach Flask server. Is app.py running on port 5050?', 'err');
+            setStatus('Offline', false, true);
+        }
+
+        btn.disabled = false;
+        btn.innerHTML = `
+            <svg width="11" height="11" viewBox="0 0 11 11" fill="currentColor">
+                <polygon points="1,0.5 10.5,5.5 1,10.5"/>
+            </svg> Run New Sync`;
+    }
+</script>
+</body>
+</html>
